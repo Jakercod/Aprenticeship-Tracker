@@ -23229,90 +23229,28 @@ This typically indicates that your device does not have a healthy Internet conne
   }
   function App() {
     var _a, _b;
-    const [appState, setAppState] = (0, import_react3.useState)(() => buildDefaultAppState());
-    const [cloudUser, setCloudUser] = (0, import_react3.useState)(null);
-    const [syncStatus, setSyncStatus] = (0, import_react3.useState)("connecting");
-    const dbRef = (0, import_react3.useRef)(null);
-    const appIdRef = (0, import_react3.useRef)("default-app-id");
-    const hasLoadedRemoteRef = (0, import_react3.useRef)(false);
-    const skipNextWriteRef = (0, import_react3.useRef)(false);
-    (0, import_react3.useEffect)(() => {
-      let unsubscribeAuth = null;
-      let cancelled = false;
-      const initCloud = () => __async(this, null, function* () {
-        try {
-          if (typeof __firebase_config === "undefined" || !__firebase_config) {
-            setSyncStatus("session");
-            return;
+    const STORAGE_KEY = "apprenticeos_2027_state_v1";
+    const [appState, setAppState] = (0, import_react3.useState)(() => {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            return hydrateSavedState(parsed);
           }
-          const config = typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
-          appIdRef.current = typeof __app_id !== "undefined" && __app_id ? __app_id : "default-app-id";
-          const app = initializeApp(config);
-          const auth = getAuth(app);
-          dbRef.current = getFirestore(app);
-          unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-            if (!cancelled && user)
-              setCloudUser(user);
-          });
-          if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-            yield signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            yield signInAnonymously(auth);
-          }
-        } catch (e) {
-          if (!cancelled)
-            setSyncStatus("session");
         }
-      });
-      initCloud();
-      return () => {
-        cancelled = true;
-        if (unsubscribeAuth)
-          unsubscribeAuth();
-      };
-    }, []);
+      } catch (e) {}
+      return buildDefaultAppState();
+    });
+    const [syncStatus, setSyncStatus] = (0, import_react3.useState)("synced");
     (0, import_react3.useEffect)(() => {
-      if (!cloudUser || !dbRef.current)
-        return;
-      const stateDocRef = doc(dbRef.current, "artifacts", appIdRef.current, "users", cloudUser.uid, CLOUD_COLLECTION, CLOUD_DOC_ID);
-      const unsubscribe = onSnapshot(
-        stateDocRef,
-        (snap) => {
-          hasLoadedRemoteRef.current = true;
-          if (snap.exists()) {
-            const remote = snap.data();
-            if (remote && typeof remote === "object") {
-              skipNextWriteRef.current = true;
-              setAppState(hydrateSavedState(remote));
-            }
-          }
-          setSyncStatus("synced");
-        },
-        () => setSyncStatus("session")
-      );
-      return () => unsubscribe();
-    }, [cloudUser]);
-    (0, import_react3.useEffect)(() => {
-      if (!cloudUser || !dbRef.current || !hasLoadedRemoteRef.current)
-        return;
-      if (skipNextWriteRef.current) {
-        skipNextWriteRef.current = false;
-        return;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        setSyncStatus("synced");
+      } catch (e) {
+        setSyncStatus("session");
       }
-      setSyncStatus("saving");
-      const timer = setTimeout(() => __async(this, null, function* () {
-        if (!cloudUser || !dbRef.current)
-          return;
-        try {
-          const stateDocRef = doc(dbRef.current, "artifacts", appIdRef.current, "users", cloudUser.uid, CLOUD_COLLECTION, CLOUD_DOC_ID);
-          yield setDoc(stateDocRef, __spreadProps(__spreadValues({}, appState), { updatedAt: (/* @__PURE__ */ new Date()).toISOString() }));
-          setSyncStatus("synced");
-        } catch (e) {
-          setSyncStatus("session");
-        }
-      }), 600);
-      return () => clearTimeout(timer);
-    }, [appState, cloudUser]);
+    }, [appState]);
     const [mainTab, setMainTab] = (0, import_react3.useState)("APPRENTICESHIPS");
     const [statusPill, setStatusPill] = (0, import_react3.useState)("TO_APPLY");
     const [searchQuery, setSearchQuery] = (0, import_react3.useState)("");
